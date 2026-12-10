@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NEXORA | Central do Professor</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./missoes.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="brand">NEXORA<span>.</span></div>
+    <small>CENTRAL DE COMANDO — PROFESSOR</small>
+  </div>
+
+  <div class="actions">
+    <button id="export">Exportar resultados</button>
+    <button id="reset" class="danger">Reiniciar</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="eyebrow">Controle da operação</div>
+
+    <nav id="navigation"></nav>
+
+    <div class="unlock-box">
+      <h3>Eventos surpresa</h3>
+
+      <button id="drawEvent" class="primary full">
+        Sortear imprevisto
+      </button>
+
+      <div id="eventResult"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="eyebrow">Acesso administrativo</div>
+
+    <h1>Central de comando</h1>
+
+    <p class="warning">
+      Material reservado ao professor.
+      Não compartilhe esta página com os alunos.
+    </p>
+
+    <section id="missionPanel" class="panel"></section>
+
+    <section class="panel">
+      <div class="section-header">
+        <div>
+          <div class="eyebrow">Gerenciamento</div>
+          <h2>Equipes</h2>
+        </div>
+
+        <button id="addTeam" class="primary">
+          Adicionar equipe
+        </button>
+      </div>
+
+      <div id="teams" class="grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Histórico de decisões</h2>
+      <div id="history"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+document.addEventListener("DOMContentLoaded", () => {
+  const $ = id => document.getElementById(id);
+  const KEY = "nexora-professor-v2";
+
+  const SECRETS = [
+    {
+      answer:
+        "Observe como os alunos distribuem responsabilidades e organizam a investigação.",
+      trap:
+        "Não revele a causa da crise. Deixe que formulem suas próprias hipóteses.",
+      consequence:
+        "Recompense equipes que distribuam responsabilidades de forma equilibrada."
+    },
+    {
+      answer:
+        "O domínio do remetente utiliza zero no lugar da letra O. O contrato já foi pago. O anexo possui extensão executável.",
+      trap:
+        "O remetente conhece um número de contrato verdadeiro. Os alunos devem investigar a origem dessas informações.",
+      consequence:
+        "Pagamento indevido: descontar R$ 2.500. Investigação fundamentada: conceder até 150 XP."
+    },
+    {
+      answer:
+        "Lucro acumulado: R$ 18.000. Outubro registrou prejuízo de R$ 5.000. A fonte citada pela IA é fictícia.",
+      trap:
+        "O diretor enviou informações pessoais e contratos confidenciais. Corrigir o relatório não resolve a exposição de dados.",
+      consequence:
+        "Conceda até 150 XP pela validação dos números, correção do prompt e identificação dos riscos."
+    },
+    {
+      answer:
+        "Não há evidência de venda de dados. Existem três registros de compartilhamento indevido.",
+      trap:
+        "A imagem não corresponde ao sistema, mas parte da denúncia tem fundamento. Não se deve negar tudo nem confirmar acusações não comprovadas.",
+      consequence:
+        "Conceda até 150 XP pela comunicação transparente e fundamentada."
+    },
+    {
+      answer:
+        "As tarefas 001/006, 003/009 e 005/012 são duplicadas. Segurança, estoque, atendimento, pagamentos e acessos são prioridades.",
+      trap:
+        "Automatizar processos desorganizados pode ampliar os problemas. Ferramentas gratuitas podem atender à necessidade.",
+      consequence:
+        "Software premium sem justificativa: descontar R$ 4.500. Automação precipitada: descontar R$ 1.800."
+    },
+    {
+      answer:
+        "O sistema deve exigir pagamento confirmado E autorização válida E produto presente.",
+      trap:
+        "O sensor funciona corretamente. A falha está na lógica do algoritmo.",
+      consequence:
+        "Compra desnecessária de equipamentos: descontar R$ 3.000."
+    },
+    {
+      answer:
+        "Priorizar treinamento, organização, limites de comunicação, privacidade e revisão dos processos administrativos.",
+      trap:
+        "O diretor é parte do problema. A associação entre horas extras e erros não comprova causalidade isoladamente.",
+      consequence:
+        "Conceda até 150 XP pela qualidade e viabilidade da política proposta."
+    },
+    {
+      answer:
+        "A auditoria não encontrou evidências de um ataque único coordenado. A crise foi agravada por falhas de gestão, segurança e tecnologia.",
+      trap:
+        "Não basta corrigir problemas isoladamente. O plano deve prevenir novas ocorrências e relacionar evidências.",
+      consequence:
+        "Avaliação final: causas 200 XP; segurança 150; IA 150; automação 150; organização 100; bem-estar 100; viabilidade financeira 150. Total: 1.000 XP."
+    }
+  ];
+
+  const EVENTS = [
+    {
+      title: "Corte de orçamento",
+      content: "A diretoria retirou R$ 2.000 do orçamento."
+    },
+    {
+      title: "Informação falsa",
+      content: "Uma informação produzida pela IA foi desmentida. Revisem as conclusões."
+    },
+    {
+      title: "Funcionário indisponível",
+      content: "Um funcionário técnico não poderá ajudar durante esta rodada."
+    },
+    {
+      title: "Pressão da diretoria",
+      content: "O diretor exige uma solução imediata sem investigação adicional."
+    },
+    {
+      title: "Nova evidência",
+      content: "Uma evidência disponível contradiz a hipótese inicial da equipe."
+    },
+    {
+      title: "Cliente importante",
+      content: "Um cliente ameaça cancelar seu contrato caso não receba uma resposta fundamentada."
+    },
+    {
+      title: "Fornecedor suspeito",
+      content: "Um fornecedor oferece desconto de 70%, mas exige pagamento antecipado sem contrato."
+    },
+    {
+      title: "Reconhecimento",
+      content: "Uma decisão bem fundamentada evitou gastos. A equipe recebe R$ 1.000."
+    }
+  ];
+
+  const initialState = () => ({
+    current: 0,
+    teams: [
+      { name: "Equipe 1", money: 10000, xp: 0 },
+      { name: "Equipe 2", money: 10000, xp: 0 }
+    ],
+    history: [],
+    eventDeck: EVENTS.map((_, index) => index)
+  });
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+
+      if (
+        saved &&
+        Array.isArray(saved.teams) &&
+        Array.isArray(saved.history) &&
+        Array.isArray(saved.eventDeck) &&
+        Number.isInteger(saved.current) &&
+        saved.current >= 0 &&
+        saved.current < MISSIONS.length
+      ) {
+        return saved;
+      }
+    } catch (error) {
+      console.warn(error);
+    }
+
+    return initialState();
+  }
+
+  let state = loadState();
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (error) {
+      alert("Não foi possível salvar os resultados.");
+    }
+  }
+
+  function log(message) {
+    state.history.unshift({
+      time: new Date().toLocaleString("pt-BR"),
+      message
+    });
+
+    save();
+    renderHistory();
+  }
+
+  async function copyCode(code) {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      window.prompt("Copie o código abaixo:", code);
+    }
+  }
+
+  function codeCard(title, code) {
+    const card = createElement("div", "", "document-card");
+
+    card.append(
+      createElement("h3", title),
+      createElement("div", code, "access-code"),
+      createButton("Copiar código", () => copyCode(code))
+    );
+
+    return card;
+  }
+
+  function renderNavigation() {
+    const navigation = $("navigation");
+    navigation.replaceChildren();
+
+    MISSIONS.forEach((mission, index) => {
+      const item = createButton(
+        `${String(index).padStart(2, "0")} · ${mission.title}`,
+        () => {
+          state.current = index;
+          save();
+          renderMission();
+          renderNavigation();
+        }
+      );
+
+      if (state.current === index) {
+        item.classList.add("active");
+      }
+
+      navigation.append(item);
+    });
+  }
+
+  function renderMission() {
+    const mission = MISSIONS[state.current];
+    const secret = SECRETS[state.current];
+
+    const panel = $("missionPanel");
+
+    panel.replaceChildren();
+
+    panel.append(
+      createElement("div", "Rodada selecionada", "eyebrow"),
+      createElement("h2", mission.title),
+      createElement("p", mission.scenario),
+      createElement("p", mission.task),
+      createElement("small", mission.books)
+    );
+
+    if (mission.code) {
+      panel.append(
+        createElement("h3", "Código de liberação da missão"),
+        codeCard("Acesso à rodada", mission.code)
+      );
+    }
+
+    panel.append(
+      createElement("h3", "Documentos disponíveis")
+    );
+
+    const grid = createElement("div", "", "grid");
+
+    mission.documents.forEach(documentData => {
+      const card = documentData.code
+        ? codeCard(documentData.title, documentData.code)
+        : createElement("div", "", "document-card");
+
+      if (!documentData.code) {
+        card.append(
+          createElement("h3", documentData.title),
+          createElement("small", "Liberado automaticamente")
+        );
+      }
+
+      const details = createElement("details");
+
+      details.append(
+        createElement("summary", "Visualizar documento"),
+        createElement("pre", documentData.content)
+      );
+
+      card.append(details);
+      grid.append(card);
+    });
+
+    panel.append(grid);
+
+    const privatePanel = createElement(
+      "section",
+      "",
+      "secret-panel"
+    );
+
+    privatePanel.append(
+      createElement("div", "Confidencial", "eyebrow"),
+      createElement("h3", "Resposta esperada"),
+      createElement("p", secret.answer),
+      createElement("h3", "Pegadinha"),
+      createElement("p", secret.trap),
+      createElement("h3", "Consequências"),
+      createElement("p", secret.consequence)
+    );
+
+    panel.append(privatePanel);
+  }
+
+  function updateTeam(index, field, value, reason) {
+    const team = state.teams[index];
+
+    if (!team || !Number.isFinite(value)) return;
+
+    if (field === "money") {
+      team.money = Math.round((team.money + value) * 100) / 100;
+    } else {
+      team.xp = Math.max(0, team.xp + value);
+    }
+
+    log(
+      `${team.name}: ${reason} (${value >= 0 ? "+" : ""}${value} ${
+        field === "money" ? "BRL" : "XP"
+      })`
+    );
+
+    renderTeams();
+  }
+
+  function renderTeams() {
+    const grid = $("teams");
+
+    grid.replaceChildren();
+
+    state.teams.forEach((team, index) => {
+      const card = createElement("article", "", "team-card");
+
+      const name = createElement("input");
+
+      name.value = team.name;
+      name.setAttribute("aria-label", "Nome da equipe");
+
+      name.addEventListener("input", () => {
+        team.name = name.value;
+        save();
+      });
+
+      const balance = createElement(
+        "div",
+        formatMoney(team.money),
+        team.money < 0 ? "money negative" : "money"
+      );
+
+      card.append(
+        name,
+        createElement("small", "Orçamento disponível"),
+        balance,
+        createElement("div", `${team.xp} XP`, "xp")
+      );
+
+      const form = createElement("form");
+
+      const amount = createElement("input");
+
+      amount.type = "number";
+      amount.min = "1";
+      amount.step = "1";
+      amount.required = true;
+      amount.placeholder = "Quantidade";
+      amount.setAttribute("aria-label", "Quantidade");
+
+      const reason = createElement("input");
+
+      reason.placeholder = "Motivo da decisão";
+      reason.required = true;
+      reason.setAttribute("aria-label", "Motivo da decisão");
+
+      const select = createElement("select");
+
+      [
+        ["money:-1", "Descontar orçamento"],
+        ["money:1", "Adicionar orçamento"],
+        ["xp:1", "Adicionar XP"],
+        ["xp:-1", "Descontar XP"]
+      ].forEach(([value, label]) => {
+        const option = createElement("option", label);
+        option.value = value;
+        select.append(option);
+      });
+
+      const apply = createElement("button", "Aplicar decisão", "primary");
+
+      apply.type = "submit";
+
+      form.append(select, amount, reason, apply);
+
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+
+        const quantity = Number(amount.value);
+
+        if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+          return;
+        }
+
+        if (!reason.value.trim()) return;
+
+        const [field, multiplier] = select.value.split(":");
+
+        updateTeam(
+          index,
+          field,
+          quantity * Number(multiplier),
+          reason.value.trim()
+        );
+      });
+
+      const quickActions = createElement("div", "", "actions");
+
+      [
+        ["+100 XP", "xp", 100],
+        ["-R$ 500", "money", -500],
+        ["-R$ 2.500", "money", -2500],
+        ["-R$ 3.000", "money", -3000]
+      ].forEach(([label, field, value]) => {
+        quickActions.append(
+          createButton(label, () => {
+            const description = window.prompt(
+              "Justifique a decisão:"
+            );
+
+            if (!description || !description.trim()) return;
+
+            updateTeam(index, field, value, description.trim());
+          })
+        );
+      });
+
+      card.append(form, quickActions);
+
+      card.append(
+        createButton("Remover equipe", () => {
+          if (!confirm(`Remover ${team.name}?`)) return;
+
+          log(`Equipe removida: ${team.name}`);
+
+          state.teams.splice(index, 1);
+
+          save();
+          renderTeams();
+        }, "danger")
+      );
+
+      grid.append(card);
+    });
+  }
+
+  function renderHistory() {
+    const history = $("history");
+
+    history.replaceChildren();
+
+    if (!state.history.length) {
+      history.append(
+        createElement("p", "Nenhuma decisão registrada.", "muted")
+      );
+
+      return;
+    }
+
+    state.history.forEach(record => {
+      const item = createElement("div", "", "history-item");
+
+      item.append(
+        createElement("small", record.time),
+        createElement("p", record.message)
+      );
+
+      history.append(item);
+    });
+  }
+
+  $("drawEvent").addEventListener("click", () => {
+    if (!state.eventDeck.length) {
+      state.eventDeck = EVENTS.map((_, index) => index);
+    }
+
+    const randomIndex = Math.floor(
+      Math.random() * state.eventDeck.length
+    );
+
+    const [eventIndex] = state.eventDeck.splice(randomIndex, 1);
+    const eventData = EVENTS[eventIndex];
+
+    const result = $("eventResult");
+
+    result.replaceChildren(
+      createElement("h3", eventData.title),
+      createElement("p", eventData.content)
+    );
+
+    log(`Evento surpresa: ${eventData.title}`);
+
+    save();
+  });
+
+  $("addTeam").addEventListener("click", () => {
+    state.teams.push({
+      name: `Equipe ${state.teams.length + 1}`,
+      money: 10000,
+      xp: 0
+    });
+
+    save();
+    renderTeams();
+  });
+
+  $("export").addEventListener("click", () => {
+    const ranking = [...state.teams].sort(
+      (a, b) => b.xp - a.xp || b.money - a.money
+    );
+
+    const content = [
+      "NEXORA — RELATÓRIO DA OPERAÇÃO",
+      "",
+      "CLASSIFICAÇÃO",
+      ...ranking.map(
+        (team, index) =>
+          `${index + 1}. ${team.name} | ${team.xp} XP | ${formatMoney(team.money)}`
+      ),
+      "",
+      "HISTÓRICO DE DECISÕES",
+      ...state.history.map(
+        item => `${item.time} — ${item.message}`
+      )
+    ].join("\n");
+
+    downloadText("nexora-resultados.txt", content);
+  });
+
+  $("reset").addEventListener("click", () => {
+    if (!confirm("Apagar todos os resultados desta operação?")) {
+      return;
+    }
+
+    state = initialState();
+
+    $("eventResult").replaceChildren();
+
+    save();
+
+    renderNavigation();
+    renderMission();
+    renderTeams();
+    renderHistory();
+  });
+
+  renderNavigation();
+  renderMission();
+  renderTeams();
+  renderHistory();
+});
+</script>
+
+</body>
+</html>
